@@ -43,13 +43,26 @@ const research=(()=>{
   }
   if(u<=1)spark(...point(u),size,col);c.restore()
  }
+ // Project rings from tilted planes. Draw the far semicircles behind the sphere.
  function orb(x,y,r,col,t){
   bloom(x,y,r*3,col,.38);
-  for(let i=0;i<12;i++){
-   c.beginPath();c.ellipse(x,y,r*(.97+.1*sin(2*t+i)),r*(.42+.4*cos(.7*t+i)),i*.87+t*.35,0,T);
-   c.lineWidth=1.4;c.strokeStyle=col+'94';c.stroke()
-  }
-  spark(x,y,r*.21,col)
+  const drawArc=(i,near)=>{
+   const ang=i*1.047+.29*t,tilt=.4+.2*sin(.65*t+i);
+   const point=u=>{
+    const phi=(u+(near?0:1))*Math.PI;
+    const k=1/(1-.19*sin(phi));
+    const dx=r*k*cos(phi)*1.15,dy=r*k*sin(phi)*tilt;
+    return [x+dx*cos(ang)-dy*sin(ang),y+dx*sin(ang)+dy*cos(ang)]
+   };
+   path(point,70,near?col+'dc':col+'5a',near?1.55:1.05);
+   const p=(t*.44+i*.48)%2;
+   if((p<1)===near)spark(...point(p%1),near?2.6:1.35,col);
+  };
+  for(let i=0;i<3;i++)drawArc(i,false);
+  const sphere=c.createRadialGradient(x-r*.19,y-r*.24,r*.01,x,y,r*.83);
+  for(const [at,colour] of [[0,'#f5fcff'],[.09,col],[.3,col+'a6'],[.73,'#0b1345'],[.92,col+'96'],[1,'#d7f6ff']])sphere.addColorStop(at,colour);
+  dot(x,y,.83*r,sphere);
+  for(let i=0;i<3;i++)drawArc(i,true);
  }
  function memory(t){
   const u=t%8/8,active=ease((u-.12)*6)*(1-ease((u-.71)*5)),echo=ease((u-.69)*7)*(1-ease((u-.92)*13));
@@ -107,7 +120,9 @@ const research=(()=>{
   function wave(u,z=0){
    const x=26+588*u;
    const a=amplitude(u);
-   return [x+z*16,base+z*46+(a*sin(u*25-phase+z*.93)+profile[Math.round(u*360)]*(1-Math.abs(z)*.64))*(1-.22*z*z)]
+   const pitch=.47+.12*sin(t*.42),scale=1/(1-z*.049);
+   const height=(a*sin(u*25-phase+z*1.14)+profile[Math.round(u*360)]*(1-Math.abs(z)*.64))*(1-.22*z*z);
+   return [320+(x-320+z*(9+6*sin(t*.53)))*scale,base+scale*(z*121*sin(pitch)+height*cos(pitch))]
   }
   const ribbon=gradient(22,0,620,0,['#70e3ff00',ice,'#879aff',violet,peach,'#ffc08855']);
   bloom(171,206,161,'#5488ff',.22);bloom(476,208,152,'#b987ff',.16);
@@ -176,7 +191,8 @@ const research=(()=>{
   const f=t%10/10;
   const clock=24*sat(f*1.16),front=Math.floor(clock),k=clock-front;
   const layer=(j)=>weights[front][j]*(1-k)+weights[Math.min(front+1,24)][j]*k;
-  const space=i=>320+(i-24)*13.4;
+  const axis=13*sin(t*.48);
+  const space=(i,row=clock)=>320+(i-24)*13.4*(.68+.32*row/24)+axis*(row/24-.5);
   const level=i=>76+i*6.6;
   label(lang('Operator spreading','算符弥散'),320,30,ice);
   bloom(320,138,152,'#4385ff',.17);
@@ -185,13 +201,13 @@ const research=(()=>{
    const v=.17+.83*ease((clock-i+2)*.55);
    const row=weights[i];
    for(let j=2;j<=46;j++){
-    const w=row[j],x=space(j),y=level(i);
+    const w=row[j],x=space(j,i),y=level(i);
     if(w<.018)continue;
     const color=w<.49?'#9687ff':ice;
     c.globalAlpha=v*(.35+w*.6);
-    const r=(2.7+sin(i+j+t*1.5)*.4)*Math.sqrt(w);
+    const r=(1.85+.054*i+sin(i+j+t*1.5)*.32)*Math.sqrt(w);
     dot(x,y,r,color);
-    if(w>.3&&j!==46)path(u=>[x+u*13.4,y],2,color+'65',1.3)
+    if(w>.3&&j!==46)path(u=>[x+u*(space(j+1,i)-x),y],2,color+'65',1.3)
    }
   }
   c.globalAlpha=1;const h=level(clock);
@@ -202,8 +218,8 @@ const research=(()=>{
    }
   }
   c.globalAlpha=1;
-  spark(320,level(0),5.4,ink);
-  for(let i of [-1,1])path(u=>[320+i*u*194,level(u*24)],42,'#67cfff52',1.2);
+  spark(space(24,0),level(0),5.4,ink);
+  for(let i of [-1,1])path(u=>[space(24+i*u*14.4,u*24),level(u*24)],42,'#67cfff52',1.2);
   // Separate qualitative trace: operator support is not the circuit complexity.
   const trace=u=>[74+492*u,349-75*(u+.028*sin(8*u)+.009*sin(25*u))];
   const fade=gradient(74,0,564,0,['#688fff',violet,'#fac0ff']);

@@ -132,3 +132,52 @@ h1{font-size:clamp(2.35rem,12.25vw,5.2rem)}
  h1{font-size:clamp(2.3rem,min(11.5vw,12vh),4.5rem)}
  .greeting{font-size:1.22rem}.intro,.degree{font-size:1rem}.contacts{margin-top:1.2em}
 }
+
+/* Leave the galaxy visible around the typography, then open the whole viewport. */
+:root{--sky:#040611;--low:#040611;--height:clamp(68px,9.5vh,94px)}
+.sky{background:radial-gradient(ellipse at 61% 46%,#111537,#040611 65%)}
+.lead-wrap{height:calc(max(610px,100svh) + 143svh)}
+.hello::before{opacity:calc(1 - var(--exit,0));background:radial-gradient(ellipse 36% 39% at 50% 50%,#020311f7 0%,#03051add 28%,#03061594 55%,transparent 100%),linear-gradient(180deg,#01031280,transparent 23%,transparent 78%,#01030f66)}
+.hello>div{will-change:opacity,transform;filter:drop-shadow(0 2px 7px #01041690)}
+.greeting{font-size:clamp(1.17rem,1.75vw,1.68rem);margin-bottom:.48em;color:#eef3ff}
+h1{letter-spacing:-.068em;font-size:clamp(3.2rem,7.55vw,8.3rem)}
+.signed{background-image:linear-gradient(160deg,#fff 22%,#d6eaff 52%,#c8c9ff 73%,#ccacff);padding-right:.075em}
+.intro,.degree{font-size:clamp(1.05rem,1.42vw,1.32rem);text-shadow:0 1px 5px #000317,0 0 13px #030511}
+.contacts{font-size:clamp(.97rem,1.09vw,1.1rem);margin-top:1.55em}
+.brand{font-size:1.15rem}.brand img{width:36px;height:36px}
+nav,.tools #lang{font-size:.93rem;font-weight:600}
+.round{width:36px;height:36px;backdrop-filter:blur(12px)}
+.scrolled header{background:linear-gradient(#020410ab,#02041022);backdrop-filter:blur(18px) saturate(1.4);mask-image:linear-gradient(black 87%,transparent)}
+.scrolled header:has(.open){mask-image:none}
+.stage::after{content:"";position:absolute;bottom:calc(4.4svh + 19px);left:50%;transform:translateX(-50%);width:clamp(96px,12vw,182px);height:3px;border-radius:5px;background:linear-gradient(90deg,#76caff,#d7b6ff) 0 0/calc(6% + 94% * var(--trip,0)) 100% no-repeat,#ecf5ff29}
+.reading .stage::after{display:none}
+.scroll,.drag{opacity:.9;font-size:.84rem}
+.chapter{perspective:1300px}
+.chapter figure{transform-origin:50% 55%;transform:translate3d(0,calc((1 - var(--arrive,1))*45px),calc((var(--arrive,1) - 1)*235px)) rotateX(calc((1 - var(--arrive,1))*21deg)) rotateY(calc((var(--arrive,1) - 1)*14deg));opacity:calc(.32 + .68*var(--arrive,1))}
+.chapter figure::before{position:absolute;content:"";inset:5% 1%;z-index:-1;background:radial-gradient(ellipse,#4587fb15,transparent 68%);pointer-events:none}
+#inflation figure::before{background:radial-gradient(ellipse,#b45cfe17,transparent 70%)}
+#chaos figure::before{background:radial-gradient(ellipse,#7367fd19,transparent 68%)}
+.topic,.citation{transform:translateY(calc(24px * (1 - var(--arrive,1))))}
+@media(max-width:820px){
+ :root{--height:74px}
+ .brand{font-size:1.05rem}.brand img{width:32px;height:32px}
+ .hello::before{background:radial-gradient(ellipse 66% 39% at center,#030415f9,#03051ac4 45%,#03061a58 66%,transparent 95%)}
+ .stage::after{bottom:calc(3.2svh + 19px)}
+ h1{font-size:clamp(2rem,12.25vw,5.2rem)}
+ .intro,.degree{font-size:clamp(.96rem,3.92vw,1.07rem)}
+}
+@media(max-width:560px){
+ .stage::after{bottom:2svh;width:92px;height:2px}
+ .scene-tools,.scroll{bottom:4.3svh}
+ .contacts{font-size:.92rem}
+}
+@media(max-width:365px){.brand{font-size:.95rem}.contacts{font-size:.86rem}.tools{gap:9px}}
+@media(max-height:615px){.lead-wrap{height:auto;padding-bottom:130svh}.hello{min-height:100svh}.stage::after{bottom:28px}h1{font-size:min(11.6vw,11.4vh)}.intro,.degree{font-size:.98rem}}
+.static .lead-wrap{height:auto;padding-bottom:0}
+@media(prefers-reduced-motion:reduce){.lead-wrap{height:calc(max(610px,100svh) + 55svh)}}
+/* Clip only the expanding title, leaving the sticky scroll track untouched. */
+html,body{overflow-x:clip}
+
+@media(min-width:821px){h1{font-size:clamp(3.2rem, min(7.35vw,12.1vh),8.3rem)}}
+@media(max-height:615px) and (min-width:821px){h1{font-size:min(11.6vw,11.4vh)}}
+@media(max-width:820px){.hello::before{background:radial-gradient(ellipse 77% 39% at center,#030415f9,#03051acf 44%,#03061a67 66%,transparent 94%)}}
