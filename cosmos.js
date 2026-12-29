@@ -15,11 +15,57 @@ function journey(p){
  const zoom=quiet?1:1-.16*ease(.02,.24,p)+1.44*fly-(innerWidth<640?.225:.134)*ease(.65,.87,p);
  return {zoom,fly,turn:quiet?0:ease(.12,.89,p)*1.42,blend:ease(.42,.86,p)};
 }
+// The body follows a fixed oval. As the jaws advance, the surface slides
+// through them and a compression wave travels away from the throat.
+function swallow(w,h,p,t,yaw){
+ const quiet=reduced.matches;
+ const rx=Math.min(w*.451,h*.505),ry=Math.min(h*.388,w*.72);
+ const k=quiet?0:Math.min(1,p/.505),step=k*k*(3-2*k);
+ const edge=Math.hypot(.52*w/rx,.54*h/ry)*1.22;
+ const grow=1+(edge-1)*Math.pow(k,2.55);
+ const pull=step*4.77;
+ const rhythm=pull*5.2+t*1.46;
+ // Each forward strike is followed by a short hold while the jaw grips.
+ const feed=pull*.86+.057*t-.048*Math.sin(rhythm);
+ const chew=(.5-.5*Math.cos(rhythm-.6))**1.45;
+ return {visible:p<.515,rx:rx*grow,ry:ry*grow,
+  head:-.48+pull+.12*Math.sin(t*.31)+yaw*.52-.096*Math.sin(rhythm)+.028*chew,
+  feed,gape:chew,opacity:quiet?1-ease(.18,.49,p):1};
+}
+function traceSerpent(ctx,w,h,p,t,yaw){
+ const f=swallow(w,h,p,t,yaw);if(!f.visible)return;
+ ctx.save();ctx.globalCompositeOperation='source-over';ctx.globalAlpha=f.opacity;
+ const b=Math.min(f.rx,f.ry);
+ const at=(s,r=0)=>[(f.rx+r*b)*Math.sin(s+f.head),-(f.ry+r*b)*Math.cos(s+f.head)];
+ ctx.lineCap='round';
+ for(let i=0;i<490;i++){
+  const s=-6.45+i*.01254,r=.018+.044*ease(-6.45,-5.17,s);
+  const shine=.5+.5*Math.cos((s+f.feed)*20.);
+  ctx.beginPath();ctx.moveTo(...at(s));ctx.lineTo(...at(s+.015));ctx.lineWidth=2*r*b;
+  ctx.strokeStyle=shine>.95?'#e0be8c':i%3===1?'#3666a2':'#213756';ctx.stroke();
+  ctx.beginPath();ctx.moveTo(...at(s,r*.62));ctx.lineTo(...at(s+.016,r*.62));
+  ctx.lineWidth=.013*b;ctx.strokeStyle='#99d9ff';ctx.stroke()
+ }
+ const shape=(pts,col)=>{
+  ctx.beginPath();for(const [s,r] of pts)ctx.lineTo(...at(s,r));ctx.closePath();
+  ctx.fillStyle=col;ctx.fill();ctx.strokeStyle='#a8eaff';ctx.lineWidth=b*.005;ctx.stroke()
+ };
+ shape([[-.39,-.033],[-.37,.04],[-.23,.105],[-.14,.115],[.04,.07],[.053,.023],[-.13,.01],[-.23,-.034]],'#3f6596');
+ shape([[-.31,-.02],[-.21,-.083],[.02,-.05-.032*f.gape],[.02,-.02-.032*f.gape],[-.17,-.026]],'#cba47a');
+ shape([[-.057,.02],[-.043,-.029],[-.03,.02]],'#ffe1b1');
+ ctx.translate(...at(-.125,.063));ctx.rotate(f.head-.125);
+ for(const [r,v,c] of [[.043,.04,'#09162c'],[.031,.029,'#ffb342'],[.007,.023,'#080e16']]){
+  ctx.beginPath();ctx.ellipse(0,0,b*r,b*v,0,0,Math.PI*2);ctx.fillStyle=c;ctx.fill()
+ }
+ ctx.restore()
+}
+
 function narrative(){
  const h=innerHeight,p=progress(h),calm=reduced.matches||root.classList.contains("static");
- const exit=calm?0:ease(.016,.27,p);
+ const exit=calm?0:ease(.035,.227,p);
  bio.style.opacity=1-exit;
- bio.style.transform=calm?'none':'perspective(1050px) translate3d(0,'+(-3*exit)+'vh,'+(210*exit)+'px)';
+ root.classList.toggle('crossing',p>.005&&p<.43);
+ bio.style.transform=calm?'none':'perspective(1050px) translate3d(0,'+(-3*exit)+'vh,'+(98*exit)+'px)';
  bio.inert=exit>.97;
  if(exit===1)bio.style.transform="none";
  root.style.setProperty('--exit',exit);
@@ -64,13 +110,6 @@ function fallback(){
   const size=center?heroSize(w,h)*motion.zoom:Math.min(box.width*.46,box.height*.51);
   ctx.translate(center?w*.5:box.left+box.width*.5,center?h*.5:box.top+box.height*.5);ctx.rotate(-.4);
   ctx.globalCompositeOperation='lighter';
-  if(m<.15){
-   ctx.globalAlpha=(1-fade)*(1-m/.15)*(1-ease(.28,.53,p));
-   const r=size*.62,edge=ctx.createRadialGradient(0,0,0,0,0,r);
-   edge.addColorStop(0,'#30326202');edge.addColorStop(.76,'#35328819');
-   edge.addColorStop(.95,'#7294ff45');edge.addColorStop(1,'#97caffbf');
-   ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fillStyle=edge;ctx.fill();
-  }
   const cos=Math.cos(turn),sin=Math.sin(turn);
   for(const [x,y,u,v,k,b] of cloud){
    const X=(1-m)*(x*cos-y*sin)+m*(u*cos-v*sin),Y=(1-m)*.51*(x*sin+y*cos)+m*(u*sin+v*cos);
@@ -80,10 +119,11 @@ function fallback(){
   ctx.globalAlpha=1-fade;
   const glow=ctx.createRadialGradient(0,0,0,0,0,size*.47);glow.addColorStop(0,m<.5?'#ffe9e0':'#7fa3f3');glow.addColorStop(.3,'#887bfb65');glow.addColorStop(1,'#705fed00');
   ctx.fillStyle=glow;ctx.fillRect(-size,-size,2*size,2*size);
-  for(let i=0;i<3;i++){
+  if(m>.35)for(let i=0;i<3;i++){
    ctx.rotate(Math.PI/3);ctx.strokeStyle='#a7a5ff90';ctx.beginPath();ctx.ellipse(0,0,.94*size,.36*size,0,0,Math.PI*2);ctx.stroke();
    ctx.fillStyle='#effaff';ctx.beginPath();ctx.arc(.94*size*Math.cos(3*turn+i),.36*size*Math.sin(3*turn+i),3,0,Math.PI*2);ctx.fill()
   }
+  ctx.rotate(.4);traceSerpent(ctx,w,h,p,elapsed,yaw);
  }
  for(const name of ['scroll','resize'])addEventListener(name,()=>refresh=true,{passive:true});
  pad.addEventListener('pointerdown',e=>{drag=e.clientX;anchor=yaw;pad.setPointerCapture(e.pointerId)});
@@ -178,12 +218,6 @@ void main(){
  color=vec3(1.)-exp(-color*1.11);
  float wave=exp(-abs(radius-ripple*.72)*59.)*exp(-ripple*1.55);
  color+=vec3(.29,.64,.98)*wave;
- float sphere=.61+.056*sin(travel*3.14);
- sphere/=sqrt(1.-sphere*sphere/10.89);
- float sep=radius-sphere;
- vec3 aura=mix(vec3(.09,.43,1.),vec3(.57,.23,1.),.5+.5*sin(3.*p.x+4.*p.y-.9));
- float glint=pow(abs(dot(p/(radius+.0001),vec2(-.775,.632))),12.);
- color+=aura*(.074+.43*glint)*exp(-abs(sep)*17.)*(1.-smoothstep(.25,.49,travel))*(1.-morph);
  color+=vec3(.23,.56,1.)*exp(-radius*radius*20.)*dive*.22;
  gl_FragColor=vec4(dark+color*fade,1.);
 }`;
@@ -295,9 +329,9 @@ stars.frustumCulled=false;world.add(stars);
 // A second camera shares the star field's focal length, in units of the star disc.
 // The transparent surfaces below are artistic guides to the particle distribution.
 const optics=new T.Scene(),eye=new T.PerspectiveCamera(45,1,.025,30);
-const rig=new T.Group(),shell=new T.Group(),paths=new T.Group(),lobes=new T.Group();
-optics.add(rig);rig.add(shell,paths,lobes);
-const glassShader=`
+const rig=new T.Group(),paths=new T.Group(),lobes=new T.Group();
+optics.add(rig);rig.add(paths,lobes);
+const orbitalShader=`
  varying vec3 N,V,P;
  uniform vec3 hue;
  uniform float strength,kind,clock;
@@ -309,23 +343,8 @@ const glassShader=`
   float edge=1.-c;
   vec3 L=normalize(vec3(-.74,.67,.18));
   float a=dot(n,L),b=dot(n,normalize(vec3(.88,-.44,.21)));
-  vec3 blue=vec3(.12,.48,1.),violet=vec3(.59,.22,1.);
-  vec3 tint=mix(blue,violet,.5+.5*sin(3.2*n.x+2.8*n.y-.9));
   vec3 col;
-  if(kind<.5){
-   // Grazing-angle highlights, with a faint internal spectral reflection.
-   float soft=power(a,6.)+.85*power(b,12.);
-   float rim=power(edge,3.);
-   float shine=power(a,45.)+power(b,38.);
-   float band=exp(-pow(abs(c-.24)*17.,2.));
-   float bounce=exp(-pow(abs(c-.39)*23.,2.));
-   col=tint*(.16*edge+rim*(.72+soft*1.62)+band*(.061+soft*.56)+bounce*.17*shine);
-   col+=vec3(.56,.85,1.)*(power(edge,13.)*(.59+soft)+shine*(.24+1.3*rim));
-   col+=vec3(.48,.79,1.)*power(dot(r,normalize(vec3(-.55,.52,-.65))),48.)*.38;
-   col+=vec3(.3,.23,.62)*power(dot(r,normalize(vec3(.68,-.5,-.45))),64.)*.52;
-   float strip=dot(r,normalize(vec3(.31,.91,.22)))-.48;
-   col+=vec3(.39,.58,.94)*exp(-strip*strip*85.)*power(a,9.)*.7;
-  }else if(kind<1.5){
+  if(kind<1.5){
    float rings=sin(P.z*102.+P.x*13.-clock*.61);
    col=hue*(.06+.21*power(edge,1.6)+.56*power(edge,5.)+.14*power(rings,12.)*edge);
    col+=mix(hue,vec3(1.),.48)*(.42*power(a,16.)+.21*power(b,9.));
@@ -344,10 +363,198 @@ function material(kind,tint){
    vec4 pt=modelViewMatrix*vec4(position,1.);
    V=-pt.xyz;N=normalMatrix*normal;P=position;
    gl_Position=projectionMatrix*pt;
-  }`,fragmentShader:glassShader});
+  }`,fragmentShader:orbitalShader});
 }
-const cell=new T.Mesh(new T.SphereGeometry(1,160,104),material(0,[1,1,1]));
-shell.add(cell);
+// One continuous skin. The point of contact travels faster than the markings.
+// Coordinates along the centre line run from the swallowed tail to the nape.
+const serpent=new T.Group();
+optics.add(serpent);
+const motionUniforms={
+ screen:uniforms.screenSize,time:uniforms.clock,
+ radii:{value:new T.Vector2()},origin:{value:new T.Vector2()},
+ head:{value:0},feed:{value:0},gape:{value:0},strength:{value:1},tip:{value:0}
+};
+const snakeVertex=`
+uniform vec2 screen,radii,origin;
+uniform float head,feed,gape,time,tip;
+attribute float part;
+varying vec3 coords,normalV;
+varying vec2 tile;
+varying float tag;
+void main(){
+ float s=position.x;
+ float a=s+head;
+ float neck=smoothstep(-.6,-.32,s);
+ float tail=1.-smoothstep(-6.12,-5.35,s);
+ float trunk=(1.-neck)*(1.-tail);
+ float beat=feed*5.5+time*.45;
+ float wave=sin(4.*a+beat)*.021+sin(7.*a+beat*.63)*.009;
+ float swallowed=exp(-pow(abs(fract(-s*.62-beat*.15915)-.5)*12.,2.));
+ float throat=exp(-pow(abs(s+.48+fract(beat*.15915)*.58)*8.,2.));
+ float pulse=1.+trunk*(swallowed*.21+.056*cos(6.*a+beat))+.27*throat;
+ float bite=smoothstep(-.24,-.013,s);
+ float side=position.y*pulse;
+ if(part==2.||part==10.)side+=(.031-gape*.039)*bite;
+ if(part==1.||part==7.||part==8.||part==9.||part==11.)side+=(gape*.012-.004)*bite;
+ float z=position.z*pulse;
+ // Keep both jaw tips together on the same moving centre line.
+ float w=wave*trunk+.013*sin(2.*a+time*.64);
+ vec2 radial=vec2(sin(a),cos(a));
+ vec2 tangent=vec2(radial.y,-radial.x);
+ float b=min(radii.x,radii.y);
+ float lift=.047*sin(3.*a+time*.45)+tip*cos(a)+z;
+ vec2 xy=origin+radial*((1.+w)*radii+b*side)*(1.+.105*lift);
+ vec3 N=normalize(normal);
+ normalV=vec3(tangent*N.x+radial*N.y,N.z);
+ coords=vec3(s,side,z);
+ tag=part;
+ tile=uv;
+ gl_Position=vec4(xy*2./screen-1.,-.5*lift,1.);
+}`;
+const snakeFragment=`
+uniform float head,feed,time,strength;
+varying vec3 coords,normalV;
+varying vec2 tile;
+varying float tag;
+float sq(float a){return a*a;}
+float crisp(float a,float b){return smoothstep(b-.045,b+.045,a);}
+void main(){
+ vec3 n=normalize(normalV);
+ float s=coords.x;
+ float a=s+head;
+ float v=max(0.,n.z);
+ float along=s+feed;
+ vec3 light=normalize(vec3(-.44,.78,.68));
+ float shine=dot(n,light);
+ float edge=pow(1.-v,2.);
+ vec3 cyan=vec3(.25,.88,1.),purple=vec3(.65,.49,1.);
+ vec3 tint=mix(cyan,purple,.49+.49*sin(2.*a+.54));
+ vec3 gold=vec3(1.,.707,.315);
+ float flake=0.,trench=0.,metal=0.;
+ float scale=1.;
+ float back=0.;
+ if(tag<.5){
+  float side=tile.y*18.;
+  float row=floor(side+.5);
+  float y=side-row;
+  float col=along*20.4+.5*mod(row,2.);
+  float q=fract(col+.91*y*y);
+  float shade=.5+.5*sin(18.*floor(col+.91*y*y)+row*33.23);
+  float detail=1.-smoothstep(.26,.95,fwidth(side)+fwidth(col));
+  float seam=1.-smoothstep(.015,.119,q);
+  float ridge=exp(-sq((q-.145)*10.));
+  flake=(ridge*.56+(.94-q)*.36+.16*shade)*detail;
+  trench=(.68*seam+.29*smoothstep(.35,.52,abs(y)))*detail;
+  float x=abs(fract(along*2.83+.12)-.5)*2.;
+  float band=x+abs(cos(tile.y*6.2831853+.12))*.97;
+  metal=(1.-smoothstep(.024,.105,abs(band-.683)))*.85;
+  metal+=.67*(1.-smoothstep(.0,.09,abs(band-.19)));
+  float ventral=smoothstep(.48,.97,-sin(tile.y*6.2831853));
+  back=ventral;
+  scale=.81+.26*crisp(band,.72)+shade*.19*detail;
+  // A distinct gold stripe runs into the jaws with each bite.
+  float tip=1.-smoothstep(-6.16,-5.5,s);
+  metal+=tip*(.2+.76*crisp(sin(along*41.),.23));
+  scale*=1.-.56*(1.-smoothstep(-6.33,-6.18,s));
+ }else if(tag<2.5){
+  float row=tile.y*9.;
+  float dy=fract(row+.5)-.5;
+  float q=fract((s+.37)*14.+.5*mod(floor(row+.5),2.)+dy*dy*.64);
+  trench=(1.-smoothstep(.014,.072,q))*.51;
+  flake=.12+.26*exp(-sq((q-.11)*12.));
+  back=tag>1.5?.6:.05;
+  metal=tag>1.5?.48:.12;
+ }
+ vec3 base=mix(vec3(.043,.098,.23),tint,.28+.14*shine+.14*back);
+ tint=mix(tint,gold,clamp(metal,0.,1.));
+ base=mix(base,gold*.8,clamp(metal,0.,1.));
+ float key=max(0.,shine);
+ float reflec=pow(max(0.,dot(n,normalize(vec3(-.23,.43,.88)))),16.);
+ float strip=exp(-sq((v-.78)*9.));
+ vec3 c=base*(.35+.87*key+flake+back*.19)*scale;
+ c+=tint*(.16*strip+.36*reflec+.14*flake+.21*edge);
+ c+=vec3(.88,.94,1.)*(.48*reflec*flake+.18*strip*flake+.21*pow(key,15.));
+ c*=1.-trench;
+ c+=tint*edge*(.64+.18*sin(a*3.));
+ c+=vec3(.5,.72,1.)*pow(1.-v,5.)*.59;
+ if(tag==3.)c=vec3(.075,.026,.049);
+ if(tag==4.||tag==8.)c=vec3(.011,.015,.034);
+ if(tag==5.)c=vec3(1.,.45,.03)*(.92+.5*key)+vec3(.11,.26,.06)*v;
+ if(tag==6.)c=vec3(.012,.012,.021);
+ if(tag==7.||tag==10.)c=vec3(1.,.83,.54)*(.67+.53*key)+.2*v;
+ if(tag==9.)c=gold*(.6+.56*v+.18*key);
+ if(tag==11.)c=vec3(1.,1.,.94);
+ gl_FragColor=vec4(c,strength);
+}`;
+// Build smooth, closed transverse sections from a profile of jaw and body landmarks.
+const skin=new T.ShaderMaterial({uniforms:motionUniforms,vertexShader:snakeVertex,fragmentShader:snakeFragment,
+ side:T.FrontSide,transparent:true,depthTest:true,depthWrite:true});
+const positions=[],indices=[],maps=[],parts=[];
+function tube(tag,n,m,point){
+ const offset=positions.length/3;
+ for(let i=0;i<=n;i++){
+  const u=i/n;
+  for(let j=0;j<=m;j++){
+   const v=j/m;
+   positions.push(...point(u,Math.sin(tau*v),Math.cos(tau*v)));
+   parts.push(tag);maps.push(u,v);
+   if(i<n&&j<m){
+    const k=offset+i*(m+1)+j;
+    indices.push(k,k+m+1,k+1,k+1,k+m+1,k+m+2);
+   }
+  }
+ }
+}
+tube(0,480,40,(u,sn,cs)=>{
+ const s=-tau-.204+(tau-.084)*u;
+ const r=.019+.04*ease(-tau-.17,-tau+.83,s)+.009*Math.sin(Math.PI*u)**2-.01*ease(-1.28,-.37,s);
+ return [s,r*sn,r*cs-.016*(1-ease(-6.36,-6.01,s))];
+});
+function section(tag,points,n=48,m=28){
+ const spline=new T.CatmullRomCurve3(points.map(([a,b,c])=>new T.Vector3(a,b,c)),false,'catmullrom',.41);
+ const face=new T.CatmullRomCurve3(points.map(([a,b,c,d,e])=>new T.Vector3(a,d,e)),false,'catmullrom',.41);
+ tube(tag,n,m,(u,sn,cs)=>{
+  const p=spline.getPoint(u),q=face.getPoint(u);
+  return [p.x,p.y+sn*p.z,q.y+cs*q.z];
+ });
+}
+// s, radial centre, half-height, distance towards viewer, half-width
+section(3,[[-.325,0,.02,0,.022],[-.233,0,.066,.008,.062],[-.167,-.02,.048,.001,.058],[-.105,-.018,.024,-.014,.012],[-.098,-.02,.001,-.019,.001]]);
+section(1,[[-.40,.003,.002,0,.002],[-.339,.006,.049,0,.052],[-.294,.018,.068,0,.073],[-.239,.032,.079,0,.09],[-.18,.048,.071,.005,.089],[-.108,.056,.057,.005,.08],[-.052,.054,.043,.004,.061],[.018,.055,.035,0,.045],[.046,.05,.027,0,.036],[.054,.045,.001,0,.001]],88,44);
+section(2,[[-.316,-.017,.006,0,.014],[-.268,-.038,.038,0,.068],[-.208,-.049,.043,0,.074],[-.159,-.057,.032,0,.073],[-.103,-.063,.022,0,.055],[-.025,-.059,.017,0,.043],[.013,-.051,.015,0,.028],[.023,-.046,.001,0,.001]]);
+section(9,[[-.269,-.018,.001,.071,.001],[-.184,-.008,.005,.081,.007],[-.117,.009,.005,.065,.005],[-.055,.019,.005,.046,.005],[.027,.024,.005,.031,.008],[.05,.033,.002,.02,.005]]);
+section(7,[[-.073,.024,.001,.049,.001],[-.062,.006,.024,.051,.008],[-.051,-.004,.036,.052,.006],[-.045,.005,.017,.05,.003]],24,12);
+section(7,[[-.007,.028,.001,.039,.001],[.002,.01,.02,.038,.008],[.011,.001,.03,.037,.007],[.018,.02,.005,.034,.003]],24,12);
+section(10,[[-.077,-.056,.002,.036,.003],[-.064,-.04,.018,.038,.006],[-.056,-.045,.004,.035,.002]],16,10);
+function oval(tag,x,y,z,l,h,d){
+ tube(tag,22,22,(u,sn,cs)=>[x-l*Math.cos(u*Math.PI),y+Math.sin(u*Math.PI)*h*sn,z+Math.sin(u*Math.PI)*d*cs]);
+}
+oval(4,-.131,.063,.084,.046,.039,.017);
+oval(5,-.127,.063,.094,.028,.027,.015);
+oval(6,-.124,.062,.107,.007,.023,.004);
+oval(11,-.137,.077,.11,.008,.007,.004);
+oval(8,.017,.059,.044,.011,.007,.005);
+section(9,[[-.265,.052,.001,.08,.001],[-.187,.087,.005,.084,.007],[-.142,.102,.007,.075,.008],[-.103,.098,.007,.069,.007],[-.073,.084,.002,.055,.004]]);
+const geo=new T.BufferGeometry();
+geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+geo.setAttribute('part',new T.Float32BufferAttribute(parts,1));
+geo.setAttribute('uv',new T.Float32BufferAttribute(maps,2));
+geo.setIndex(indices);geo.computeVertexNormals();
+const snake=new T.Mesh(geo,skin);
+snake.frustumCulled=false;serpent.add(snake);
+function goAround(w,h,p,t,yaw,lean){
+ const f=swallow(w,h,p,t,yaw);
+ serpent.visible=f.visible;
+ if(!serpent.visible)return;
+ motionUniforms.radii.value.set(f.rx,f.ry);
+ motionUniforms.origin.value.set(.5*w,.5*h);
+ motionUniforms.head.value=f.head;
+ motionUniforms.feed.value=f.feed;
+ motionUniforms.gape.value=f.gape;
+ motionUniforms.tip.value=lean*.42;
+ motionUniforms.strength.value=f.opacity;
+}
+
 // Four angular lobes. Colour distinguishes the two signs of the d_xy amplitude.
 const lobeGlass=[material(1,[.12,.78,1.]),material(1,[.72,.32,1.])];
 const lobeGeo=new T.SphereGeometry(1,80,64),verts=lobeGeo.attributes.position;
@@ -388,7 +595,7 @@ const tracks=[[.26,.34,1.15,[.38,.82,1.]],[-.48,.49,.986,[.79,.51,1.]], [1.25,.3
  return {i,roll,minor,radius,pivot,track,bead,wire,light};
 });
 renderer.autoClear=false;
-function renderGlass(){
+function renderOptics(){
  const a=uniforms.fade.value, mix=uniforms.morph.value;
  if(a<.001)return;
  const w=uniforms.screenSize.value.x,h=uniforms.screenSize.value.y,u=uniforms.unit.value;
@@ -396,14 +603,11 @@ function renderGlass(){
  eye.position.z=3.3;
  eye.aspect=w/h;eye.fov=2*Math.atan(h/(6.6*u))*180/Math.PI;
  eye.setViewOffset(w,h,w*.5-uniforms.centre.value.x,uniforms.centre.value.y-h*.5,w,h);
- const shellFade=(1-ease(.25,.49,travel))*(1-mix);
- const radius=.61+.056*Math.sin(travel*3.14);
- shell.scale.setScalar(radius);shell.visible=shellFade>.001;
- cell.material.uniforms.strength.value=a*shellFade;
+ goAround(w,h,travel,t,yaw-motion.turn,uniforms.lean.value);
  lobes.visible=mix>.2;
  lobes.rotation.set(0,-(.38*Math.sin(t*.52)+.22+uniforms.lean.value),yaw+.18*t+.12,'ZYX');
  for(const mat of lobeGlass)mat.uniforms.strength.value=a*ease(.2,.96,mix)*.89;
- const pathFade=a*(shellFade+ease(.42,.99,mix)*.93);
+ const pathFade=a*ease(.42,.99,mix)*.93;
  paths.visible=pathFade>.001;
  for(const {i,roll,minor,radius,pivot,track,bead,wire,light} of tracks){
   const phase=t*(.24+i*.048)+[.29,3.52,1.17][i]+yaw*1.3;
@@ -489,7 +693,7 @@ function frame(now){
   uniforms.centre.value.set(innerWidth*uniforms.px.value*.5+x*v,innerHeight*uniforms.px.value*(.5-.032*Math.sin(6.28*m))+y*v);
  }
  renderer.clear();
- renderer.render(world,camera);renderGlass();
+ renderer.render(world,camera);renderOptics();
 }
 resize();frame(0);
 })();
